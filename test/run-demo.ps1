@@ -57,7 +57,7 @@ if (-not (Test-Path -LiteralPath $runExe)) { throw "helper not found: $runExe" }
 
 Write-Host ''
 Write-Host 'Look at the bottom-left of the primary screen.' -ForegroundColor Cyan
-Write-Host 'Rows: dsh-plugins question / dsh-plugins notification / edge-cdp notification / LearnCANN question.'
+Write-Host 'Rows: question / notification / edge-cdp notification / LearnCANN question / completed / failed.'
 Write-Host 'The read button removes a row; drag the header to move the list; the dash collapses to the tray.'
 Write-Host 'The demo closes itself in about 19 seconds.'
 Write-Host ''

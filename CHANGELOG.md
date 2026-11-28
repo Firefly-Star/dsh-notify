@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Add `turn/end` notifications with distinct tags: completed, failed, aborted,
+  blocked, max-tokens, interrupted.
+- Add a plugin settings schema so each tag can be switched on/off globally.
+- Keep `notify_user` and questions on by default; turn completion off by default
+  and turn failure on by default.
+- Skip subagent child turns by default (`includeSubagents` opt-in).
+- The helper renders the new tags with their own glyph and accent colors.
+
 ## 0.2.0
 
 - Notification list rows carry only the conversation, the kind (question /

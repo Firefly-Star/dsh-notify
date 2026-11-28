@@ -11,6 +11,7 @@ import { parseAskArguments, extractPlanTitle, createQuestionWatcher } from '../l
 import { sessionLabel } from '../lib/session-label.js';
 import { preferenceFromDescriptors, readThemePreference, resolveThemePreference, startThemeSync } from '../lib/theme.js';
 import { buildNotifyTool } from '../lib/tool.js';
+import { createTurnWatcher, isSubagentSession, shouldNotifyTurn, turnTagFor } from '../lib/turns.js';
 
 let passed = 0;
 let failed = 0;
@@ -38,6 +39,10 @@ await test('resolveConfig keeps defaults and clamps numbers', () => {
   assert.equal(config.tool, true);
   assert.equal(config.notifyQuestions, true);
   assert.equal(config.notifyPlanReview, true);
+  assert.equal(config.notifyTurnError, true);
+  assert.equal(config.notifyTurnComplete, false);
+  assert.equal(config.notifyTurnAborted, false);
+  assert.equal(config.includeSubagents, false);
 });
 
 await test('resolveConfig has no browser URL seam any more', () => {
@@ -203,6 +208,72 @@ await test('notify_user tool pins the session and rate-limits', async () => {
   const limited = await tool.execute({}, exec);
   assert.equal(limited.delivered, false);
   assert.equal(limited.reason, 'rate-limited');
+});
+
+await test('notify_user respects its tag setting', async () => {
+  const ctx = { get: () => undefined };
+  const notifier = { async show(spec) { return { delivered: true, id: spec.id }; } };
+  const tool = buildNotifyTool(ctx, resolveConfig({ notifyAgentPing: false }), notifier);
+  const result = await tool.execute({}, {});
+  assert.equal(result.delivered, false);
+  assert.equal(result.reason, 'disabled');
+});
+
+await test('turn tags map reasons and default switches', () => {
+  const config = resolveConfig({});
+  assert.equal(turnTagFor('error').kind, 'error');
+  assert.equal(turnTagFor('max-tokens').kind, 'max-tokens');
+  assert.equal(turnTagFor('forked'), undefined);
+  assert.equal(shouldNotifyTurn(config, turnTagFor('error')), true);
+  assert.equal(shouldNotifyTurn(config, turnTagFor('completed')), false);
+  assert.equal(shouldNotifyTurn(config, turnTagFor('aborted')), false);
+  assert.equal(isSubagentSession({ meta: { origin: 'subagent' } }), true);
+  assert.equal(isSubagentSession({ meta: { delegationDepth: 2 } }), true);
+  assert.equal(isSubagentSession({ meta: {} }), false);
+});
+
+await test('turn watcher notifies errors, skips disabled reasons, and dedupes', async () => {
+  let handler;
+  const ctx = {
+    get: () => undefined,
+    on: (_name, fn) => { handler = fn; return () => {}; },
+    logger: { warn: () => {} },
+  };
+  const shown = [];
+  const notifier = {
+    async show(spec) { shown.push(spec); return { delivered: true, id: spec.id }; },
+  };
+  const watcher = createTurnWatcher(ctx, notifier, resolveConfig({}));
+  const session = { id: 's1', meta: { cwd: 'C:\\work\\demo' } };
+
+  handler(session, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+  handler(session, { type: 'turn/end', data: { turn: 2, reason: { kind: 'error', error: { code: 'TIMEOUT' } } } });
+  handler(session, { type: 'turn/end', data: { turn: 2, reason: { kind: 'error', error: { code: 'TIMEOUT' } } } });
+  handler(session, { type: 'turn/end', data: { turn: 3, reason: { kind: 'aborted' } } });
+  await delay(20);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].kind, 'error');
+  assert.equal(shown[0].level, 'urgent');
+  assert.equal(shown[0].title, 'demo');
+
+  handler({ id: 'sub', meta: { origin: 'subagent' } }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'error' } } });
+  await delay(20);
+  assert.equal(shown.length, 1);
+  watcher.dispose();
+});
+
+await test('turn watcher includes subagents when enabled', async () => {
+  let handler;
+  const ctx = { get: () => undefined, on: (_name, fn) => { handler = fn; return () => {}; } };
+  const shown = [];
+  const watcher = createTurnWatcher(ctx, {
+    async show(spec) { shown.push(spec); return { delivered: true, id: spec.id }; },
+  }, resolveConfig({ includeSubagents: true, notifyTurnComplete: true }));
+  handler({ id: 'sub', meta: { origin: 'subagent' } }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+  await delay(20);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].kind, 'completed');
+  watcher.dispose();
 });
 
 await test('question watcher shows one card and dismisses on answer', async () => {

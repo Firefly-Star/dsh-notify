@@ -49,12 +49,39 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 
 同一个会话来多条通知时，就是多行，后来的排在后面，不会把前一条顶掉。
 
-### 两个来源
+### 标签与来源
 
-| 来源 | 触发 |
-|---|---|
-| **提问** | `ask_user_question` 工具调用；`exit_plan_mode`（计划待审批）也算「需要你回答」 |
-| **主动通知** | agent 调用 `notify_user` 工具。这个工具**没有参数**，它只负责「叫一下」，不携带正文 |
+| 标签 | 什么时候出现 | 默认 |
+|---|---|---|
+| `需要你回答` | `ask_user_question`；`exit_plan_mode`（计划待审批）也算 | 开 |
+| `agent 通知` | agent 调用 `notify_user` | 开 |
+| `任务完成` | `turn/end` 的 `completed` | **关** |
+| `任务失败` | `turn/end` 的 `error`（超时、ECANCELED、供应商错误等） | **开** |
+| `已中断` | `turn/end` 的 `aborted`（通常是你按了停止） | **关** |
+| `被阻塞` | `turn/end` 的 `blocked` | **关** |
+| `达到输出上限` | `turn/end` 的 `max-tokens` | **关** |
+| `异常中断` | `turn/end` 的 `interrupted`（崩溃后恢复时补的结束标记） | **关** |
+
+`任务完成` 默认关，是因为每个 prompt 都会结束一轮，全开会很吵；`任务失败` 默认开，因为那通常是你需要回来看的情况。
+
+### 设置
+
+在 DSH 的插件设置里，`dsh-notify` 现在有一组开关，对应上表：
+
+```yaml
+notifyQuestions: true
+notifyPlanReview: true
+notifyAgentPing: true
+notifyTurnComplete: false
+notifyTurnError: true
+notifyTurnAborted: false
+notifyTurnBlocked: false
+notifyTurnMaxTokens: false
+notifyTurnInterrupted: false
+includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
+```
+
+也可以在 profile 的 `cordis.patch.yml` 里写同样的字段。
 
 `notify_user` 的说明里明确告诉模型：卡片不带消息，所以它是「回来看这个会话」的信号，细节要写在对话里；不要拿它刷进度。
 
@@ -75,11 +102,12 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 | `index.js` | Host 入口：注册工具、监听 Session 事件、拉起 helper |
 | `lib/notifier.js` | 编译 / 守护 helper，stdin 协议 |
 | `lib/questions.js` | 监听 `session/event` 里的提问 / 计划审批 |
+| `lib/turns.js` | 监听 `turn/end`，按原因打标签并受开关控制 |
 | `lib/theme.js` | 读 `ui-theme` 设置，把深/浅色推给 helper |
 | `lib/tool.js` | `notify_user` 工具 |
 | `lib/session-label.js` | 会话标题，回退到目录名 / id |
 | `helper/Program.cs` | WinForms 列表 + 托盘图标（C# 5，in-box csc 编译） |
-| `test/unit.mjs` | 17 个纯逻辑测试 |
+| `test/unit.mjs` | 21 个纯逻辑测试 |
 | `test/notifier-smoke.mjs` | 编译、拉起、显示、关闭 helper 的端到端冒烟 |
 | `test/run-demo.ps1` | 人工看 UI 的 demo |
 
@@ -88,7 +116,7 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 已发布到 GitHub，按 profile 从 tag 安装：
 
 ```powershell
-dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.2.0
+dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.3.0
 ```
 
 要在本仓库里改代码、让 profile 直接吃这个目录，用下面的接线脚本（会建 `file:` 依赖 + junction）：
@@ -133,9 +161,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 
 主题读取的是 DSH 的 `ui-theme.preference`（设置里 Appearance 那一项）。`auto` 时如果 DSH 选的是 `system`，helper 会按 Windows 的「应用模式」解析深/浅色，并每 2 秒跟随系统切换。
 
+### 逐对话开关（未实现）
+
+当前版本只有全局开关。逐对话版本需要一个客户端半边，思路是：
+
+1. 在会话标题栏加一个铃铛入口，勾选该会话要接收哪些标签；
+2. 偏好存在浏览器 `localStorage`（按 session id），并通过一个 Host 的 HTTP 路由或 SSE 同步给 Host；
+3. Host 的 `turns.js` / `questions.js` / `tool.js` 先查 session 覆盖值，没有则回退全局；
+4. `notify_user` 始终通知；`需要你回答` 默认通知；其余按会话设置。
+
+难点不在通知判断，而在客户端入口、偏好同步和 DSH 会话头槽位；所以先做全局，逐对话留作下一步。
+
 ### 已知限制
 
 - **Windows only**（helper 是 WinForms；Host 在非 Windows 上会记录警告并禁用通知）。
+- **目前只有全局开关**：所有对话共用一套标签设置。逐对话的开关需要客户端半边（会话界面里的入口 + Host 侧按 session 存偏好），还没做；见下面「逐对话（未实现）」。
 - 列表**不持久化**：DSH 重启后清空。重启后旧的提问本来也不再可回答，这是有意的。
 - 目前 UI 文案是中文；`locale` 预留给后续双语。
 - 新通知到达时列表会自动展开；如果你刚折叠过，它会再次出现。这是为了不漏通知，不是 bug。
@@ -166,7 +206,9 @@ Each row carries only two facts: **which conversation's agent is calling**, and 
 - The header dash collapses the list to a blue tray icon with an unread badge; click the icon to toggle. Reading the last row collapses it automatically.
 - Light/dark colors follow DSH's `ui-theme` preference; `system` resolves through the Windows app theme.
 - `ask_user_question` and `exit_plan_mode` add a "needs your answer" row; a row settles when its tool result arrives.
+- `turn/end` adds a tag row: completed (off), failed (on), aborted, blocked, max-tokens, interrupted. Each tag has an on/off switch in plugin settings.
 - `notify_user` is a no-argument ping that adds an "agent notification" row.
+- Per-conversation switches are not implemented yet; everything is global. See the Chinese section for the planned client-half design.
 
 ### Why not a native toast
 

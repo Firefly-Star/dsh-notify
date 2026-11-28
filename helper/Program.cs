@@ -325,7 +325,7 @@ namespace DshNotify
         {
             NotificationItem item = new NotificationItem();
             item.Id = string.IsNullOrEmpty(spec.Id) ? Guid.NewGuid().ToString("N") : spec.Id;
-            item.Kind = spec.Kind == "question" ? "question" : "notify";
+            item.Kind = string.IsNullOrWhiteSpace(spec.Kind) ? "notify" : spec.Kind.Trim();
             item.Session = string.IsNullOrWhiteSpace(spec.Title) ? "DSH" : spec.Title.Trim();
             item.At = DateTime.Now;
             _items.Add(item);
@@ -439,6 +439,16 @@ namespace DshNotify
             four.Kind = "question";
             four.Title = "LearnCANN";
 
+            CardSpec five = new CardSpec();
+            five.Id = "demo-5";
+            five.Kind = "completed";
+            five.Title = "dsh-notify";
+
+            CardSpec six = new CardSpec();
+            six.Id = "demo-6";
+            six.Kind = "error";
+            six.Title = "LearnCANN";
+
             AddFromSpec(one);
             System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
             int tick = 0;
@@ -449,7 +459,9 @@ namespace DshNotify
                 if (tick == 2) AddFromSpec(two);
                 if (tick == 4) AddFromSpec(three);
                 if (tick == 6) AddFromSpec(four);
-                if (tick >= 16)
+                if (tick == 8) AddFromSpec(five);
+                if (tick == 10) AddFromSpec(six);
+                if (tick >= 18)
                 {
                     timer.Stop();
                     timer.Dispose();
@@ -927,7 +939,7 @@ namespace DshNotify
             Controls.Add(_session);
 
             _meta = new Label();
-            _meta.Text = (item.Kind == "question" ? "需要你回答" : "agent 通知") + " · " + item.At.ToString("HH:mm");
+            _meta.Text = KindLabel(item.Kind) + " · " + item.At.ToString("HH:mm");
             _meta.Font = new Font("Segoe UI", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
             _meta.ForeColor = Color.FromArgb(107, 114, 128);
             _meta.BackColor = Color.White;
@@ -1008,6 +1020,37 @@ namespace DshNotify
             _meta.Width = Math.Max(S(100), Width - S(118));
         }
 
+        private static string KindLabel(string kind)
+        {
+            switch (kind)
+            {
+                case "question": return "需要你回答";
+                case "notify": return "agent 通知";
+                case "completed": return "任务完成";
+                case "error": return "任务失败";
+                case "aborted": return "已中断";
+                case "blocked": return "被阻塞";
+                case "max-tokens": return "达到输出上限";
+                case "interrupted": return "异常中断";
+                default: return "通知";
+            }
+        }
+
+        private static string KindMark(string kind)
+        {
+            switch (kind)
+            {
+                case "question": return "?";
+                case "completed": return "✓";
+                case "error": return "!";
+                case "aborted": return "×";
+                case "blocked": return "!";
+                case "max-tokens": return "!";
+                case "interrupted": return "!";
+                default: return "i";
+            }
+        }
+
         private void PaintGlyph(Graphics g, string kind)
         {
             // This paints the 30x30 glyph panel, not the whole row; using the
@@ -1015,12 +1058,33 @@ namespace DshNotify
             int width = _glyph.Width;
             int height = _glyph.Height;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color fill = kind == "question"
-                ? (_dark ? Color.FromArgb(59, 47, 20) : Color.FromArgb(254, 243, 199))
-                : (_dark ? Color.FromArgb(30, 58, 95) : Color.FromArgb(219, 234, 254));
-            Color ink = kind == "question"
-                ? (_dark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(180, 83, 9))
-                : (_dark ? Color.FromArgb(147, 197, 253) : Color.FromArgb(29, 78, 216));
+
+            Color fill;
+            Color ink;
+            switch (kind)
+            {
+                case "completed":
+                    fill = _dark ? Color.FromArgb(11, 59, 46) : Color.FromArgb(209, 250, 229);
+                    ink = _dark ? Color.FromArgb(110, 231, 183) : Color.FromArgb(4, 120, 87);
+                    break;
+                case "error":
+                    fill = _dark ? Color.FromArgb(59, 21, 23) : Color.FromArgb(254, 226, 226);
+                    ink = _dark ? Color.FromArgb(252, 165, 165) : Color.FromArgb(185, 28, 28);
+                    break;
+                case "aborted":
+                    fill = _dark ? Color.FromArgb(44, 44, 46) : Color.FromArgb(243, 244, 246);
+                    ink = _dark ? Color.FromArgb(162, 164, 166) : Color.FromArgb(107, 114, 128);
+                    break;
+                case "notify":
+                    fill = _dark ? Color.FromArgb(30, 58, 95) : Color.FromArgb(219, 234, 254);
+                    ink = _dark ? Color.FromArgb(147, 197, 253) : Color.FromArgb(29, 78, 216);
+                    break;
+                default:
+                    fill = _dark ? Color.FromArgb(59, 47, 20) : Color.FromArgb(254, 243, 199);
+                    ink = _dark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(180, 83, 9);
+                    break;
+            }
+
             using (Brush brush = new SolidBrush(fill))
             {
                 g.FillEllipse(brush, 1, 1, width - 3, height - 3);
@@ -1028,7 +1092,7 @@ namespace DshNotify
             using (Brush brush = new SolidBrush(ink))
             using (Font font = new Font("Segoe UI", 11f, FontStyle.Bold, GraphicsUnit.Point))
             {
-                string mark = kind == "question" ? "?" : "i";
+                string mark = KindMark(kind);
                 SizeF size = g.MeasureString(mark, font);
                 g.DrawString(mark, font, brush, (width - size.Width) / 2f, (height - size.Height) / 2f - 1);
             }
