@@ -88,7 +88,7 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 已发布到 GitHub，按 profile 从 tag 安装：
 
 ```powershell
-dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.1.0
+dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.2.0
 ```
 
 要在本仓库里改代码、让 profile 直接吃这个目录，用下面的接线脚本（会建 `file:` 依赖 + junction）：
