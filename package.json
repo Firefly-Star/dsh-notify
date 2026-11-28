@@ -1,0 +1,55 @@
+{
+  "name": "dsh-notify",
+  "version": "0.1.0",
+  "description": "Reliable desktop notifications for DSH on Windows: bottom-left cards that work without the browser, plus an agent-callable notify_user tool",
+  "type": "module",
+  "main": "index.js",
+  "icon": "assets/plugin-icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "helper",
+    "cordis.patch.yml",
+    "install.ps1",
+    "assets/plugin-icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh": ">=0.2.1-rc.5",
+    "@deepseek-ai/dsh-tools": "*"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "plugin",
+    "notification",
+    "notify",
+    "windows",
+    "desktop"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Firefly-Star/dsh-notify.git"
+  },
+  "homepage": "https://github.com/Firefly-Star/dsh-notify#readme",
+  "bugs": {
+    "url": "https://github.com/Firefly-Star/dsh-notify/issues"
+  },
+  "author": "Firefly-Star"
+}
