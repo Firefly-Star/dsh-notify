@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add a browser settings page: the plugin detail gets a Configure chevron and
+  the per-tag switches render as checkboxes bound to the Host Config schema.
+- Changes write immediately through `configForms`.
+
 ## 0.3.0
 
 - Add `turn/end` notifications with distinct tags: completed, failed, aborted,

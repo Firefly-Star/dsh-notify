@@ -1,21 +1,26 @@
 {
   "name": "dsh-notify",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reliable desktop notifications for DSH on Windows: bottom-left cards that work without the browser, plus an agent-callable notify_user tool",
   "type": "module",
   "main": "index.js",
   "icon": "assets/plugin-icon.svg",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   },
   "files": [
     "index.js",
+    "client.js",
     "lib",
     "helper",
     "cordis.patch.yml",

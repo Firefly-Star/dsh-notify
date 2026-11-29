@@ -54,7 +54,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.name -ne $PluginName) { Fail "unexpected plugin name: $($manifest.name)" }
 Ok "plugin $($manifest.name)@$($manifest.version) at $PluginDir"
 
-foreach ($entry in @('index.js', 'cordis.patch.yml', 'helper\Program.cs')) {
+foreach ($entry in @('index.js', 'client.js', 'cordis.patch.yml', 'helper\Program.cs')) {
     if (-not (Test-Path -LiteralPath (Join-Path $PluginDir $entry))) { Fail "missing entry file: $entry" }
 }
 Ok 'entry files present'

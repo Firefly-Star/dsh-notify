@@ -66,7 +66,7 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 
 ### 设置
 
-在 DSH 的插件设置里，`dsh-notify` 现在有一组开关，对应上表：
+插件详情页（Plugins → dsh-notify）的组件行会出现 **Configure / 配置** 入口，点进去是一组复选框，对应上表；勾选后立刻写入 DSH 设置。
 
 ```yaml
 notifyQuestions: true
@@ -100,6 +100,7 @@ includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
 | 文件 | 作用 |
 |---|---|
 | `index.js` | Host 入口：注册工具、监听 Session 事件、拉起 helper |
+| `client.js` | 浏览器半：插件详情页的标签开关表单 |
 | `lib/notifier.js` | 编译 / 守护 helper，stdin 协议 |
 | `lib/questions.js` | 监听 `session/event` 里的提问 / 计划审批 |
 | `lib/turns.js` | 监听 `turn/end`，按原因打标签并受开关控制 |
@@ -116,7 +117,7 @@ includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
 已发布到 GitHub，按 profile 从 tag 安装：
 
 ```powershell
-dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.3.0
+dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.4.0
 ```
 
 要在本仓库里改代码、让 profile 直接吃这个目录，用下面的接线脚本（会建 `file:` 依赖 + junction）：
