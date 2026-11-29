@@ -416,6 +416,19 @@ await test('settings route serves GET and merges POST', async () => {
     const route = registerSettingsRoute(ctx, store);
     assert.equal(typeof handler, 'function');
 
+    let deferredHandler;
+    const deferredCtx = {
+      get: () => undefined,
+      inject: (_names, callback) => {
+        callback({
+          webServer: { register: (entry) => { deferredHandler = entry.handler; return () => {}; } },
+          effect: (fn) => fn(),
+        });
+      },
+    };
+    registerSettingsRoute(deferredCtx, store);
+    assert.equal(typeof deferredHandler, 'function');
+
     const call = (method, body) => new Promise((resolve) => {
       const req = new PassThrough();
       req.method = method;

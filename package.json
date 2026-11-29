@@ -1,6 +1,6 @@
 {
   "name": "dsh-notify",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Reliable desktop notifications for DSH on Windows: bottom-left cards that work without the browser, plus an agent-callable notify_user tool",
   "type": "module",
   "main": "index.js",

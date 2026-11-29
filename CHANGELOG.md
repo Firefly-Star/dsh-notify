@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- Register the settings route through `ctx.inject(['webServer'])` when the Web
+  carrier is not composed yet at plugin apply time. A plain `ctx.get` there
+  returned undefined and silently skipped the route.
+
 ## 0.5.0
 
 - The settings page now talks to a small Host route
