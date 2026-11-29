@@ -117,7 +117,7 @@ includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
 已发布到 GitHub，按 profile 从 tag 安装：
 
 ```powershell
-dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.4.0
+dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.4.1
 ```
 
 要在本仓库里改代码、让 profile 直接吃这个目录，用下面的接线脚本（会建 `file:` 依赖 + junction）：

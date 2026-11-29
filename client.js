@@ -128,19 +128,11 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => () => style.remove(), 'dsh-notify: settings styles');
 		}
 
-		function useForm(form) {
-			return React.useSyncExternalStore(
-				(listener) => form.subscribe(listener),
-				() => form.getSnapshot(),
-				() => form.getSnapshot(),
-			);
-		}
-
 		function SettingsCard(props) {
+			const [status, setStatus] = React.useState('');
 			const t = props.t;
 			const form = props.form;
-			const snapshot = useForm(form);
-			const [status, setStatus] = React.useState('');
+			const snapshot = form === undefined ? undefined : form.state;
 			if (props.view === 'summary') return t('summary');
 
 			if (snapshot === undefined || snapshot.status === 'loading') {
@@ -155,14 +147,17 @@ window.__ModuleLoader__.load({
 
 			const edit = (key, checked) => {
 				setStatus(t('saving'));
-				form.set(key, checked).then((ok) => {
+				form.mutate([{ op: 'set', path: [key], value: checked }], snapshot.revision).then((ok) => {
 					setStatus(ok ? '' : t('unavailable'));
 				});
 			};
 
 			const reset = () => {
 				setStatus(t('resetting'));
-				form.mutate(FIELDS.map((field) => ({ op: 'unset', path: [field] }))).then((ok) => {
+				form.mutate(
+					FIELDS.map((field) => ({ op: 'unset', path: [field] })),
+					snapshot.revision,
+				).then((ok) => {
 					setStatus(ok ? '' : t('unavailable'));
 				});
 			};
@@ -200,12 +195,11 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-notify: settings dictionary');
 			installStyles(ctx);
 
-			const form = ctx.configForms.get(FORM_NS);
 			ctx.effect(() => ctx.configForms.whileServed([FORM_NS], () => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
 				name: 'plugins.row.config',
 				key: CONFIG_KEY,
 				locale: NS,
-				inject: () => ({ form, t }),
+				inject: () => ({ t }),
 			}, SettingsCard))), 'dsh-notify: settings page');
 		}
 

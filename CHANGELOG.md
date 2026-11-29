@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Use the row configuration page's `form.state` / `form.mutate` API instead of
+  injecting a second form controller.
+- Keep hooks stable between the summary and page renderings.
+
 ## 0.4.0
 
 - Add a browser settings page: the plugin detail gets a Configure chevron and
