@@ -22,6 +22,7 @@ import z from '@deepseek-ai/schemastery';
 import { resolveConfig } from './lib/config.js';
 import { DesktopNotifier } from './lib/notifier.js';
 import { createQuestionWatcher } from './lib/questions.js';
+import { SettingsStore, registerSettingsRoute } from './lib/settings-store.js';
 import { startThemeSync } from './lib/theme.js';
 import { buildNotifyTool } from './lib/tool.js';
 import { createTurnWatcher } from './lib/turns.js';
@@ -57,6 +58,10 @@ export const inject = ['tools'];
  */
 export function apply(ctx, config = {}) {
   const resolved = resolveConfig(config);
+
+  const settings = new SettingsStore(resolved);
+  const settingsRoute = registerSettingsRoute(ctx, settings);
+  ctx.effect(() => () => settingsRoute.dispose(), 'dsh-notify: settings route');
 
   const notifier = new DesktopNotifier(ctx, resolved);
   const themeSync = startThemeSync(ctx, notifier, resolved);

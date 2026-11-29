@@ -12,6 +12,11 @@ import { sessionLabel } from '../lib/session-label.js';
 import { preferenceFromDescriptors, readThemePreference, resolveThemePreference, startThemeSync } from '../lib/theme.js';
 import { buildNotifyTool } from '../lib/tool.js';
 import { createTurnWatcher, isSubagentSession, shouldNotifyTurn, turnTagFor } from '../lib/turns.js';
+import { SettingsStore, pickSettings, registerSettingsRoute } from '../lib/settings-store.js';
+import { PassThrough } from 'node:stream';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 let passed = 0;
 let failed = 0;
@@ -369,6 +374,71 @@ await test('question watcher keeps the card when a timed ask only went pending',
   });
   assert.deepEqual(dismissed, []);
   watcher.dispose();
+});
+
+await test('settings store persists overrides and resets to profile defaults', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-settings-'));
+  const file = path.join(dir, 'settings.json');
+  try {
+    const config = resolveConfig({ notifyTurnComplete: true });
+    const store = new SettingsStore(config, file);
+    assert.equal(config.notifyTurnComplete, true);
+    assert.equal(config.notifyTurnError, true);
+    assert.equal(fs.existsSync(file), false);
+
+    store.update({ notifyTurnComplete: false, notifyTurnError: false });
+    assert.equal(config.notifyTurnComplete, false);
+    assert.equal(config.notifyTurnError, false);
+    const saved = pickSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
+    assert.equal(saved.notifyTurnComplete, false);
+    assert.equal(saved.notifyTurnError, false);
+    assert.equal(saved.notifyQuestions, true);
+
+    const reloaded = new SettingsStore(resolveConfig({ notifyTurnComplete: true }), file);
+    assert.equal(reloaded.get().notifyTurnComplete, false);
+    reloaded.update({ reset: true });
+    assert.equal(reloaded.get().notifyTurnComplete, true);
+    assert.equal(reloaded.get().notifyTurnError, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await test('settings route serves GET and merges POST', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-notify-route-'));
+  const file = path.join(dir, 'settings.json');
+  try {
+    const store = new SettingsStore(resolveConfig({}), file);
+    let handler;
+    const ctx = {
+      get: (name) => name === 'webServer' ? { register: (route) => { handler = route.handler; return () => {}; } } : undefined,
+    };
+    const route = registerSettingsRoute(ctx, store);
+    assert.equal(typeof handler, 'function');
+
+    const call = (method, body) => new Promise((resolve) => {
+      const req = new PassThrough();
+      req.method = method;
+      const res = {
+        headers: {},
+        statusCode: 200,
+        setHeader(key, value) { this.headers[key] = value; },
+        end(value) { this.body = value; resolve(this); },
+      };
+      handler(req, res);
+      if (body !== undefined) req.write(body);
+      req.end();
+    });
+
+    const get = await call('GET');
+    assert.equal(JSON.parse(get.body).settings.notifyTurnError, true);
+    const post = await call('POST', JSON.stringify({ notifyTurnError: false }));
+    assert.equal(JSON.parse(post.body).settings.notifyTurnError, false);
+    assert.equal(store.get().notifyTurnError, false);
+    route.dispose();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

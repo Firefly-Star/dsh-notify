@@ -66,7 +66,7 @@ DSH 的**桌面通知列表**：不管你有没有停在 DSH 的浏览器页面�
 
 ### 设置
 
-插件详情页（Plugins → dsh-notify）的组件行会出现 **Configure / 配置** 入口，点进去是一组复选框，对应上表；勾选后立刻写入 DSH 设置。
+插件详情页（Plugins → dsh-notify）的组件行会出现 **Configure / 配置** 入口，点进去是一组复选框，对应上表；勾选后立刻保存到 `$DSH_HOME/storages/dsh-notify-settings.json`，Host 的下一次事件就按新值走，不需要重启。
 
 ```yaml
 notifyQuestions: true
@@ -104,11 +104,12 @@ includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
 | `lib/notifier.js` | 编译 / 守护 helper，stdin 协议 |
 | `lib/questions.js` | 监听 `session/event` 里的提问 / 计划审批 |
 | `lib/turns.js` | 监听 `turn/end`，按原因打标签并受开关控制 |
+| `lib/settings-store.js` | 标签开关的持久化文件与 `/dsh-notify/settings` 路由 |
 | `lib/theme.js` | 读 `ui-theme` 设置，把深/浅色推给 helper |
 | `lib/tool.js` | `notify_user` 工具 |
 | `lib/session-label.js` | 会话标题，回退到目录名 / id |
 | `helper/Program.cs` | WinForms 列表 + 托盘图标（C# 5，in-box csc 编译） |
-| `test/unit.mjs` | 21 个纯逻辑测试 |
+| `test/unit.mjs` | 23 个纯逻辑测试 |
 | `test/notifier-smoke.mjs` | 编译、拉起、显示、关闭 helper 的端到端冒烟 |
 | `test/run-demo.ps1` | 人工看 UI 的 demo |
 
@@ -117,7 +118,7 @@ includeSubagents: false   # 默认不把子 agent 的完成/失败算进来
 已发布到 GitHub，按 profile 从 tag 安装：
 
 ```powershell
-dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.4.1
+dsh plugin --profile web add github:Firefly-Star/dsh-notify#v0.5.0
 ```
 
 要在本仓库里改代码、让 profile 直接吃这个目录，用下面的接线脚本（会建 `file:` 依赖 + junction）：

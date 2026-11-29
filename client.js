@@ -1,13 +1,16 @@
 /**
- * dsh-notify browser half: the per-tag settings form on the plugin's page.
+ * dsh-notify browser half: the per-tag settings page on the plugin's detail.
  *
- * The Host Config schema already defines the fields; this page binds a small
- * checkbox list to `ctx.configForms.get('dsh-notify')`, which writes through the
- * shared settings document. It registers into the Plugins page's keyed
- * `plugins.row.config` slot, so the plugin detail gets a "Configure" chevron.
+ * DSH's Settings document owns the shipped profile rows; a third-party
+ * bundle's Config schema does not reliably become a settings namespace. This
+ * page therefore talks to the plugin's own tiny Host route:
  *
- * Kept dependency-free beyond React: the form controller owns validation,
- * revisions and writes; this component only renders booleans.
+ *   GET  /dsh-notify/settings
+ *   POST /dsh-notify/settings   { key: boolean } | { reset: true }
+ *
+ * The Host route persists under $DSH_HOME/storages and updates the same config
+ * object the question/turn watchers read, so a checkbox takes effect on the
+ * next event without a restart.
  */
 
 window.__ModuleLoader__.load({
@@ -20,19 +23,19 @@ window.__ModuleLoader__.load({
 		const h = React.createElement;
 
 		const NS = 'dsh-notify.settings';
-		const FORM_NS = 'dsh-notify';
-		const CONFIG_KEY = 'dsh-notify#dsh-notify';
+		const ENDPOINT = '/dsh-notify/settings';
+		// The bundle patch's insert row is reported as `include:dsh-notify` by
+		// the plugin inventory; older compositions used the bare row id.
+		const CONFIG_KEYS = ['dsh-notify#include:dsh-notify', 'dsh-notify#dsh-notify'];
 
 		const zh = {
-			title: '通知标签',
 			summary: '选择哪些事件进入通知列表',
-			hint: '勾选后会立刻写入 DSH 设置；通知列表本身不受主题影响。',
+			hint: '勾选后立刻保存；通知列表本身不受主题影响。',
 			loading: '正在读取设置…',
-			unavailable: '当前部署没有提供 dsh-notify 的设置。',
-			readOnly: '当前部署的设置是只读的。',
-			reset: '恢复默认',
-			resetting: '恢复中…',
+			unavailable: '读不到通知设置，检查 dsh-notify 是否在运行。',
 			saving: '保存中…',
+			saved: '已保存',
+			reset: '恢复默认',
 			'field.notifyQuestions': '提问（需要你回答）',
 			'field.notifyPlanReview': '计划待审批',
 			'field.notifyAgentPing': 'agent 主动通知（notify_user）',
@@ -56,15 +59,13 @@ window.__ModuleLoader__.load({
 		};
 
 		const en = {
-			title: 'Notification tags',
 			summary: 'Choose which events enter the notification list',
-			hint: 'Changes are written to DSH settings immediately.',
+			hint: 'Changes save immediately.',
 			loading: 'Reading settings…',
-			unavailable: 'This deployment does not expose dsh-notify settings.',
-			readOnly: 'Settings are read-only on this deployment.',
-			reset: 'Reset to defaults',
-			resetting: 'Resetting…',
+			unavailable: 'Could not read dsh-notify settings; is the plugin running?',
 			saving: 'Saving…',
+			saved: 'Saved',
+			reset: 'Reset to defaults',
 			'field.notifyQuestions': 'Questions (your answer is needed)',
 			'field.notifyPlanReview': 'Plan awaiting review',
 			'field.notifyAgentPing': 'Agent ping (notify_user)',
@@ -128,43 +129,76 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => () => style.remove(), 'dsh-notify: settings styles');
 		}
 
+		function readSettings() {
+			return fetch(ENDPOINT, { credentials: 'same-origin' }).then((response) => {
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				return response.json();
+			});
+		}
+
+		function writeSettings(patch) {
+			return fetch(ENDPOINT, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(patch),
+			}).then((response) => {
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				return response.json();
+			});
+		}
+
 		function SettingsCard(props) {
-			const [status, setStatus] = React.useState('');
 			const t = props.t;
-			const form = props.form;
-			const snapshot = form === undefined ? undefined : form.state;
+			const [settings, setSettings] = React.useState(null);
+			const [error, setError] = React.useState('');
+			const [busy, setBusy] = React.useState(false);
+			const [status, setStatus] = React.useState('');
+
+			React.useEffect(() => {
+				let live = true;
+				readSettings().then((value) => {
+					if (live) setSettings(value.settings);
+				}).catch(() => {
+					if (live) setError(t('unavailable'));
+				});
+				return () => { live = false; };
+			}, []);
+
 			if (props.view === 'summary') return t('summary');
+			if (error !== '') return h('p', { className: 'dsh-notify-settings-hint' }, error);
+			if (settings === null) return h('p', { className: 'dsh-notify-settings-hint' }, t('loading'));
 
-			if (snapshot === undefined || snapshot.status === 'loading') {
-				return h('p', { className: 'dsh-notify-settings-hint' }, t('loading'));
-			}
-			if (snapshot.status === 'unavailable') {
-				return h('p', { className: 'dsh-notify-settings-hint' }, t('unavailable'));
-			}
-
-			const value = snapshot.value ?? {};
-			const disabled = !snapshot.writable;
-
-			const edit = (key, checked) => {
+			const toggle = (key) => {
+				const value = settings[key] !== true;
+				setSettings({ ...settings, [key]: value });
+				setBusy(true);
 				setStatus(t('saving'));
-				form.mutate([{ op: 'set', path: [key], value: checked }], snapshot.revision).then((ok) => {
-					setStatus(ok ? '' : t('unavailable'));
+				writeSettings({ [key]: value }).then((response) => {
+					setSettings(response.settings);
+					setStatus(t('saved'));
+					setBusy(false);
+				}).catch(() => {
+					setStatus(t('unavailable'));
+					setBusy(false);
 				});
 			};
 
 			const reset = () => {
-				setStatus(t('resetting'));
-				form.mutate(
-					FIELDS.map((field) => ({ op: 'unset', path: [field] })),
-					snapshot.revision,
-				).then((ok) => {
-					setStatus(ok ? '' : t('unavailable'));
+				setBusy(true);
+				setStatus(t('saving'));
+				writeSettings({ reset: true }).then((response) => {
+					setSettings(response.settings);
+					setStatus(t('saved'));
+					setBusy(false);
+				}).catch(() => {
+					setStatus(t('unavailable'));
+					setBusy(false);
 				});
 			};
 
 			return h('div', { className: 'dsh-notify-settings' }, [
-				h('p', { className: 'dsh-notify-settings-hint', key: 'hint' },
-					disabled ? t('readOnly') : t('hint')),
+				h('p', { className: 'dsh-notify-settings-hint', key: 'hint' }, t('hint')),
 				...FIELDS.map((key) => h('label', { className: 'dsh-notify-settings-row', key }, [
 					h('span', { className: 'dsh-notify-settings-label' }, [
 						h('span', { className: 'dsh-notify-settings-title', key: 'title' }, t(`field.${key}`)),
@@ -172,16 +206,16 @@ window.__ModuleLoader__.load({
 					]),
 					h('input', {
 						type: 'checkbox',
-						checked: value[key] === true,
-						disabled,
-						onChange: (event) => edit(key, event.target.checked),
+						checked: settings[key] === true,
+						disabled: busy,
+						onChange: () => toggle(key),
 					}),
 				])),
 				h('div', { className: 'dsh-notify-settings-footer', key: 'footer' }, [
 					h('button', {
 						type: 'button',
 						className: 'dsh-notify-settings-reset',
-						disabled,
+						disabled: busy,
 						onClick: reset,
 						key: 'reset',
 					}, t('reset')),
@@ -195,16 +229,21 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-notify: settings dictionary');
 			installStyles(ctx);
 
-			ctx.effect(() => ctx.configForms.whileServed([FORM_NS], () => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-				name: 'plugins.row.config',
-				key: CONFIG_KEY,
-				locale: NS,
-				inject: () => ({ t }),
-			}, SettingsCard))), 'dsh-notify: settings page');
+			ctx.effect(() => ctx.slots.inject('plugins.row.config', () => {
+				const disposers = CONFIG_KEYS.map((key) => ctx.slots.register({
+					name: 'plugins.row.config',
+					key,
+					locale: NS,
+					inject: () => ({ t }),
+				}, SettingsCard));
+				return () => {
+					for (const dispose of disposers) dispose();
+				};
+			}), 'dsh-notify: settings page');
 		}
 
 		exports.apply = apply;
-		exports.inject = ['slots', 'locale', 'configForms'];
+		exports.inject = ['slots', 'locale'];
 		return module.exports;
 	},
 });

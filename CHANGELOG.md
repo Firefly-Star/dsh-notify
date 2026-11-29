@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- The settings page now talks to a small Host route
+  (`/dsh-notify/settings`) instead of relying on a settings namespace that
+  third-party bundle rows do not reliably expose.
+- Switches persist to `$DSH_HOME/storages/dsh-notify-settings.json` and apply
+  to the next question/turn event without a restart.
+- The Configure chevron is registered for both row-key shapes and no longer
+  depends on `configForms` being served.
+
 ## 0.4.1
 
 - Use the row configuration page's `form.state` / `form.mutate` API instead of
